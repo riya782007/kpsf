@@ -79,8 +79,18 @@ export function UploadForm() {
       const json = await res.json();
 
       if (!res.ok) {
+        const failedDocs = (json.documents ?? [])
+          .filter((d: { status: string }) => d.status === "failed")
+          .map(
+            (d: { filename: string; error?: string }) =>
+              `${d.filename}: ${d.error ?? "unknown error"}`
+          )
+          .join("; ");
         throw new Error(
-          json.error ?? `Ingestion failed with status ${res.status}`
+          json.error ??
+            (failedDocs
+              ? `Some documents failed — ${failedDocs}`
+              : `Ingestion failed with status ${res.status}`)
         );
       }
       router.push(`/grantees/${json.grantee_id}`);
