@@ -46,10 +46,10 @@ src/
 ## Build phases
 
 - [x] **Phase 1** — App structure, Supabase schema, UI layout
-- [ ] **Phase 2** — Ingestion: upload → parse PDF → chunk → embed → store
-- [ ] **Phase 3** — RAG retrieval
-- [ ] **Phase 4** — Evaluation engine + deterministic financial calculations
-- [ ] **Phase 5** — Dashboard polish, ranking, demo readiness
+- [x] **Phase 2** — Ingestion: upload → parse PDF → chunk → embed → store
+- [x] **Phase 3** — RAG retrieval (multi-query search, context assembly, citation guard)
+- [x] **Phase 4** — Evaluation engine + deterministic financial calculations
+- [x] **Phase 5** — Ranking leaderboard, evaluation-page polish, board memo
 
 ## Core principles
 

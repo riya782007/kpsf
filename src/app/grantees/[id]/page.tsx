@@ -5,9 +5,13 @@ import {
   getLatestEvaluation,
   listDocuments,
 } from "@/lib/data/grantees";
+import { getFinancialMetrics } from "@/lib/data/rank";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { VectorDetail } from "@/components/evaluation/VectorDetail";
+import { FinancialCard } from "@/components/evaluation/FinancialCard";
+import { BoardMemo } from "@/components/evaluation/BoardMemo";
 import {
   VECTOR_LABELS,
   type GeneratedQuestion,
@@ -34,9 +38,10 @@ export default async function GranteePage({
   const grantee = await getGrantee(id).catch(() => null);
   if (!grantee) notFound();
 
-  const [evaluation, documents] = await Promise.all([
+  const [evaluation, documents, financialMetrics] = await Promise.all([
     getLatestEvaluation(id),
     listDocuments(id),
+    getFinancialMetrics(id).catch(() => null),
   ]);
 
   return (
@@ -100,6 +105,20 @@ export default async function GranteePage({
               <BriefBody brief={evaluation.brief as StrategicBrief} />
             </section>
 
+            {/* Vector detail with evidence + citations */}
+            <section className="card px-6 py-6">
+              <SectionHeading icon={Sparkles} title="Score Breakdown" />
+              <div>
+                {(Object.keys(VECTOR_LABELS) as VectorKey[]).map((key) => (
+                  <VectorDetail
+                    key={key}
+                    vectorKey={key}
+                    score={evaluation.scores?.[key] as VectorScore | undefined}
+                  />
+                ))}
+              </div>
+            </section>
+
             {/* Risk analysis */}
             <section className="card px-6 py-6">
               <SectionHeading icon={ShieldAlert} title="Risk Profile" />
@@ -120,8 +139,10 @@ export default async function GranteePage({
             </section>
           </div>
 
-          {/* ── Right column: sources ───────────────────────── */}
+          {/* ── Right column: sources + financials + memo ───── */}
           <aside className="space-y-6">
+            <FinancialCard metrics={financialMetrics} />
+            <BoardMemo granteeId={id} />
             <section className="card px-6 py-6">
               <SectionHeading icon={FileText} title="Sources" />
               {documents.length === 0 ? (

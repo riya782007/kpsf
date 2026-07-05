@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Upload, ScrollText } from "lucide-react";
+import { LayoutDashboard, Upload, ScrollText, Trophy } from "lucide-react";
 import clsx from "clsx";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/upload", label: "New Evaluation", icon: Upload },
+  { href: "/rank", label: "Ranking", icon: Trophy },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
