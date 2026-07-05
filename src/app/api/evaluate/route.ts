@@ -1,24 +1,48 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { runEvaluation } from "@/lib/evaluation/engine";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
 
 /**
- * POST /api/evaluate — runs the five-vector evaluation for a grantee.
- * Retrieves NGO chunks + KPSF priority chunks, runs the evaluation prompt,
- * computes financial metrics deterministically in code, stores the result.
+ * POST /api/evaluate
+ * Body: { grantee_id: string }
  *
- * Implemented in PHASE 4. Stubbed now so the frontend contract is stable.
+ * Runs the full evaluation pipeline: deterministic financial metrics →
+ * RAG retrieval → five-vector evaluation with citation guard → question
+ * generation → composite alignment → persisted evaluation.
+ *
+ * Returns { evaluation_id, scores, risks, questions, overall_alignment }.
  */
-export async function POST() {
-  return NextResponse.json(
-    {
-      error: "Not implemented yet",
-      phase: 4,
-      contract: {
-        method: "POST",
-        body: "{ grantee_id }",
-        returns:
-          "{ evaluation_id, scores: { organisation, leadership, finance, impact, alignment }, risks: [], questions: [] }",
-      },
-    },
-    { status: 501 }
-  );
+export async function POST(req: NextRequest) {
+  let body: { grantee_id?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Expected JSON body." }, { status: 400 });
+  }
+
+  const granteeId = body.grantee_id?.trim();
+  if (!granteeId) {
+    return NextResponse.json(
+      { error: "grantee_id is required." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const result = await runEvaluation(granteeId);
+    return NextResponse.json({
+      evaluation_id: result.evaluationId,
+      scores: result.scores,
+      risks: result.risks,
+      questions: result.questions,
+      overall_alignment: result.overallAlignment,
+    });
+  } catch (e) {
+    console.error("Evaluation failed:", e);
+    const message = e instanceof Error ? e.message : "Evaluation failed.";
+    const status = message.includes("No processed documents") ? 422 : 500;
+    return NextResponse.json({ error: message }, { status });
+  }
 }

@@ -93,6 +93,18 @@ export function UploadForm() {
               : `Ingestion failed with status ${res.status}`)
         );
       }
+      // Ingestion done — now run the evaluation before navigating, so the
+      // user lands on a fully populated brief.
+      const evalRes = await fetch("/api/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grantee_id: json.grantee_id }),
+      });
+      const evalJson = await evalRes.json();
+      if (!evalRes.ok) {
+        throw new Error(evalJson.error ?? "Evaluation failed after ingestion.");
+      }
+
       router.push(`/grantees/${json.grantee_id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
