@@ -17,7 +17,8 @@ STRICT RULES:
 4. NEVER invent, estimate, or compute numbers. Financial figures and ratios are provided to you pre-computed; quote them verbatim if relevant.
 5. Separate facts (with citations) from your analytical judgement, and label which is which.
 6. Output valid JSON only, matching the schema in the user message exactly.
-7. Scores are 0–100. Be discriminating: reserve 85+ for exceptional, well-evidenced strength; use 40–60 when evidence is mixed or thin.`;
+7. Scores are 0–100. Be discriminating: reserve 85+ for exceptional, well-evidenced strength; use 40–60 when evidence is mixed or thin.
+8. BE CONCISE — this is machine-parsed JSON, not prose: each "reason" under 50 words, each "evidence" under 35 words, at most 2 citations per vector, at most 6 risks, each brief field under 60 words, at most 5 strengths.`;
 
 export const BRIEF_SYSTEM_PROMPT = `You are drafting a board-ready evaluation brief for the leadership of the KP Singh Foundation (KPSF).
 

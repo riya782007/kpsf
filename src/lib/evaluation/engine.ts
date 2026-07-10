@@ -66,6 +66,30 @@ export interface RunEvaluationResult {
   overallAlignment: number;
 }
 
+/**
+ * Run a JSON-mode completion with one retry. Truncation and rare malformed
+ * output are transient (temperature > 0) — a single retry resolves most.
+ */
+async function completeJsonWithRetry<T>(
+  req: Parameters<ReturnType<typeof getModelProvider>["complete"]>[0],
+  attempts = 2
+): Promise<{ data: T; model: string }> {
+  const provider = getModelProvider();
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const response = await provider.complete(req);
+      return { data: parseJsonResponse<T>(response.text), model: response.model };
+    } catch (e) {
+      lastError = e;
+      console.warn(`JSON completion attempt ${i + 1} failed:`, e);
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Model JSON completion failed after retries.");
+}
+
 const VECTOR_WEIGHTS: Record<VectorKey, number> = {
   organisation: 0.2,
   leadership: 0.15,
@@ -121,27 +145,28 @@ export async function runEvaluation(
   const riskContext = assembleChunkContext(riskChunks, 5000);
   const priorityBlock = assemblePriorityContext(priorities);
 
-  // ── 3. Evaluation prompt ────────────────────────────────────────────────
-  const provider = getModelProvider();
-  const evalResponse = await provider.complete({
-    system: EVALUATION_SYSTEM_PROMPT,
-    user: buildEvaluationUserPrompt(
-      evidenceContext,
-      riskContext,
-      priorityBlock,
-      metricsBlock
-    ),
-    jsonMode: true,
-    maxTokens: 6000,
-    temperature: 0.2,
-  });
-  const evaluation = parseJsonResponse<EvaluationLlmOutput>(evalResponse.text);
+  // ── 3. Evaluation prompt (with truncation-safe retry) ───────────────────
+  const { data: evaluation, model: modelUsed } =
+    await completeJsonWithRetry<EvaluationLlmOutput>({
+      system: EVALUATION_SYSTEM_PROMPT,
+      user: buildEvaluationUserPrompt(
+        evidenceContext,
+        riskContext,
+        priorityBlock,
+        metricsBlock
+      ),
+      jsonMode: true,
+      maxTokens: 8000,
+      temperature: 0.2,
+    });
 
   // ── 4. Citation guard ───────────────────────────────────────────────────
   sanitizeCitations(evaluation, evidenceContext, riskContext);
 
-  // ── 5. Questions ────────────────────────────────────────────────────────
-  const questionResponse = await provider.complete({
+  // ── 5. Questions (with retry) ───────────────────────────────────────────
+  const {
+    data: { questions },
+  } = await completeJsonWithRetry<QuestionLlmOutput>({
     system: QUESTION_SYSTEM_PROMPT,
     user: `EVALUATION FINDINGS (scores, risks, brief):
 ${JSON.stringify({ scores: evaluation.scores, risks: evaluation.risks, brief: evaluation.brief }, null, 2)}
@@ -152,14 +177,11 @@ ${metricsBlock}
 RISK-RELEVANT DOCUMENT EXCERPTS:
 ${riskContext.text || "(none)"}
 
-Return JSON: { "questions": [ { "question": "", "rationale": "" } ] } — exactly 4 or 5 questions.`,
+Return JSON: { "questions": [ { "question": "", "rationale": "" } ] } — exactly 4 or 5 questions. Keep each rationale under 30 words.`,
     jsonMode: true,
-    maxTokens: 1500,
+    maxTokens: 2000,
     temperature: 0.4,
   });
-  const { questions } = parseJsonResponse<QuestionLlmOutput>(
-    questionResponse.text
-  );
 
   // ── 6. Composite alignment (deterministic) ──────────────────────────────
   const semantic = await computeSemanticAlignment(granteeId).catch(() => 0);
@@ -178,7 +200,7 @@ Return JSON: { "questions": [ { "question": "", "rationale": "" } ] } — exactl
       generated_questions: questions ?? [],
       brief: evaluation.brief,
       overall_alignment: overallAlignment,
-      model_used: evalResponse.model,
+      model_used: modelUsed,
       status: "ready",
     })
     .select("id")

@@ -68,6 +68,11 @@ export class GeminiProvider implements ModelProvider {
         `Gemini returned no text (finishReason: ${candidate?.finishReason ?? "unknown"}).`
       );
     }
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      throw new Error(
+        "Gemini response was truncated at the token limit (MAX_TOKENS) — output would be invalid JSON."
+      );
+    }
 
     return {
       text,

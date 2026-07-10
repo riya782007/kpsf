@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { VectorDetail } from "@/components/evaluation/VectorDetail";
 import { FinancialCard } from "@/components/evaluation/FinancialCard";
 import { BoardMemo } from "@/components/evaluation/BoardMemo";
+import { ChatPanel } from "@/components/evaluation/ChatPanel";
 import {
   VECTOR_LABELS,
   type GeneratedQuestion,
@@ -137,6 +138,9 @@ export default async function GranteePage({
                 }
               />
             </section>
+
+            {/* NotebookLM-style document Q&A */}
+            <ChatPanel granteeId={id} />
           </div>
 
           {/* ── Right column: sources + financials + memo ───── */}
