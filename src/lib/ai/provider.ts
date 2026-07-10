@@ -28,13 +28,18 @@ export interface ModelProvider {
 }
 
 import { ClaudeProvider } from "./claude";
+import { GeminiProvider } from "./gemini";
+import { config } from "@/lib/config";
 
 let _provider: ModelProvider | null = null;
 
 export function getModelProvider(): ModelProvider {
   if (!_provider) {
-    // Single switch point for swapping providers later.
-    _provider = new ClaudeProvider();
+    // Single switch point — set AI_PROVIDER env to change.
+    _provider =
+      config.ai.provider === "gemini"
+        ? new GeminiProvider()
+        : new ClaudeProvider();
   }
   return _provider;
 }

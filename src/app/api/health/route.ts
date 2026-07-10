@@ -18,7 +18,16 @@ export async function GET() {
     checks.supabase = `error: ${e instanceof Error ? e.message : String(e)}`;
   }
 
-  checks.anthropic_key = process.env.ANTHROPIC_API_KEY ? "set" : "missing";
+  const aiProvider = process.env.AI_PROVIDER ?? "anthropic";
+  checks.ai_provider = aiProvider;
+  checks.ai_key =
+    aiProvider === "gemini"
+      ? process.env.GEMINI_API_KEY
+        ? "set (GEMINI_API_KEY)"
+        : "missing GEMINI_API_KEY"
+      : process.env.ANTHROPIC_API_KEY
+        ? "set (ANTHROPIC_API_KEY)"
+        : "missing ANTHROPIC_API_KEY";
   checks.embedding_provider = process.env.EMBEDDING_PROVIDER ?? "openai (default)";
 
   const healthy = checks.supabase.startsWith("ok");

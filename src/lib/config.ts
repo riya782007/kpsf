@@ -31,11 +31,19 @@ export const config = {
     },
   },
   ai: {
+    get provider() {
+      return optional("AI_PROVIDER", "anthropic") as "anthropic" | "gemini";
+    },
     get anthropicApiKey() {
       return required("ANTHROPIC_API_KEY");
     },
+    get geminiApiKey() {
+      return required("GEMINI_API_KEY");
+    },
     get model() {
-      return optional("AI_MODEL", "claude-sonnet-4-5");
+      const fallback =
+        this.provider === "gemini" ? "gemini-2.5-flash" : "claude-sonnet-4-5";
+      return optional("AI_MODEL", fallback);
     },
   },
   embeddings: {
