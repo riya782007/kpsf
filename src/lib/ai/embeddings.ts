@@ -68,6 +68,48 @@ class VoyageEmbeddings implements EmbeddingProvider {
   }
 }
 
+class GeminiEmbeddings implements EmbeddingProvider {
+  readonly name = "gemini";
+
+  /**
+   * Google Gemini embeddings (generous free tier, no credit card).
+   * gemini-embedding-001 natively outputs 3072 dims; we request 1536 via
+   * outputDimensionality to match the DB schema. Truncated outputs are NOT
+   * pre-normalised by this model, so we L2-normalise manually — required
+   * for cosine similarity to be meaningful.
+   */
+  async embed(texts: string[]): Promise<number[][]> {
+    const model = config.embeddings.model; // e.g. "gemini-embedding-001"
+    const url =
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents` +
+      `?key=${config.embeddings.geminiApiKey}`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requests: texts.map((text) => ({
+          model: `models/${model}`,
+          content: { parts: [{ text }] },
+          outputDimensionality: config.embeddings.dimensions,
+        })),
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Gemini embeddings failed (${res.status}): ${await res.text()}`);
+    }
+    const json = (await res.json()) as {
+      embeddings: { values: number[] }[];
+    };
+    return json.embeddings.map((e) => l2Normalize(e.values));
+  }
+}
+
+function l2Normalize(v: number[]): number[] {
+  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return norm === 0 ? v : v.map((x) => x / norm);
+}
+
 let _provider: EmbeddingProvider | null = null;
 
 export function getEmbeddingProvider(): EmbeddingProvider {
@@ -75,7 +117,9 @@ export function getEmbeddingProvider(): EmbeddingProvider {
     _provider =
       config.embeddings.provider === "voyage"
         ? new VoyageEmbeddings()
-        : new OpenAIEmbeddings();
+        : config.embeddings.provider === "gemini"
+          ? new GeminiEmbeddings()
+          : new OpenAIEmbeddings();
   }
   return _provider;
 }

@@ -40,7 +40,10 @@ export const config = {
   },
   embeddings: {
     get provider() {
-      return optional("EMBEDDING_PROVIDER", "openai") as "openai" | "voyage";
+      return optional("EMBEDDING_PROVIDER", "openai") as
+        | "openai"
+        | "voyage"
+        | "gemini";
     },
     get model() {
       return optional("EMBEDDING_MODEL", "text-embedding-3-small");
@@ -50,6 +53,9 @@ export const config = {
     },
     get voyageApiKey() {
       return required("VOYAGE_API_KEY");
+    },
+    get geminiApiKey() {
+      return required("GEMINI_API_KEY");
     },
     /** Must match vector(N) in the migration. */
     get dimensions() {
